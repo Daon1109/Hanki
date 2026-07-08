@@ -1,12 +1,13 @@
 
 import requests
 
+# AnkiConnect API(전역변수)
+ANKI_URL = "http://localhost:8765"       # ankiconnect는 이 포트만 씀
+
 def post_anki_payload(payload):
-    # AnkiConnect API
-    url = "http://localhost:8765"       # ankiconnect는 이 포트만 씀
     try:
         # POST
-        response = requests.post(url, json=payload).json()
+        response = requests.post(ANKI_URL, json=payload).json()
         
         if response.get("error") is None:
             print(f"\n\nAnki deck added. (ID: {response['result']})")
@@ -15,6 +16,29 @@ def post_anki_payload(payload):
             
     except requests.exceptions.ConnectionError:
         print("\n\nERROR: Anki program is not online.")
+        return False
+    return True
+
+
+
+# 입력에 맞는 덱 없으면 새로 생성
+def create_deck(deck_name):
+    payload = {
+        "action": "createDeck",
+        "version": 6,
+        "params": {
+            "deck": deck_name
+        }
+    }
+    try:
+        response = requests.post(ANKI_URL, json=payload).json()
+        if response.get("error") is not None:
+            print(f"ERROR - something went wrong while creating Anki deck: {response['error']}")
+            return False
+        return True
+    except requests.exceptions.ConnectionError:
+        print("\n\nERROR: Anki program is not online.")
+        return False
 
 
 
@@ -31,7 +55,8 @@ def payloadmaker_HTG_template(deck_name, rawstring: str, tags: list):
         notes_payload.append({                  # JSON Data structure
             "deckName": deck_name,
             "modelName": "Basic",                       # 카드 형식 결정
-            "fields": {"Front": set[0], "Back": set[1]}
+            "fields": {"Front": set[0], "Back": set[1]},
+            "tags": tags
         })
     
     # payload
@@ -46,8 +71,9 @@ def payloadmaker_HTG_template(deck_name, rawstring: str, tags: list):
 
 
 ##### Execution #####
-deck_name = input("Deck Name: ")                # 기존에 존재하지 않는 덱 쓰면 에러 뱉음
+deck_name = input("Deck Name: ")                # 기존에 존재하지 않는 덱 쓰면 에러 뱉음(언젠간 개선할 것)
 input_HTG_template = input("TEXT INPUT: ")
 tags_raw = input("Tags: ")
 tags_list = tags_raw.split(", ")
-post_anki_payload(payloadmaker_HTG_template(deck_name, input_HTG_template, tags_list))
+if create_deck(deck_name):
+    post_anki_payload(payloadmaker_HTG_template(deck_name, input_HTG_template, tags_list))
